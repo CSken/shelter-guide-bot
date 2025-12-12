@@ -77,7 +77,7 @@ const ChatInterface = () => {
   const STORAGE_KEY = 'chat_conversation_history';
   
   const [messages, setMessages] = useState<Message[]>(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
+    const saved = sessionStorage.getItem(STORAGE_KEY);
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
@@ -109,7 +109,7 @@ const ChatInterface = () => {
     };
     setMessages(prev => {
       const updated = [...prev, newMessage];
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated)); // save to local storage
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(updated)); // save to local storage
       return updated;
     });
     //setMessages(prev => [...prev, newMessage]); without local storage

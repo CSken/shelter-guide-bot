@@ -1,179 +1,104 @@
-import { MapPin, Home, Utensils, Heart, Phone, Clock } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import React, { useEffect, useState } from "react";
+import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
+import "leaflet/dist/leaflet.css";
+import L, { LatLngExpression } from "leaflet";
 
-interface Resource {
-  id: string;
+import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
+import markerIcon from "leaflet/dist/images/marker-icon.png";
+import markerShadow from "leaflet/dist/images/marker-shadow.png";
+
+const DefaultIcon = new L.Icon({
+  iconRetinaUrl: markerIcon2x,
+  iconUrl: markerIcon,
+  shadowUrl: markerShadow,
+  iconSize: [25, 41],
+  iconAnchor: [12, 41],
+  popupAnchor: [1, -34],
+  tooltipAnchor: [16, -28],
+  shadowSize: [41, 41],
+});
+
+L.Marker.prototype.options.icon = DefaultIcon;
+
+const center: LatLngExpression = [33.044643, -96.993822];
+
+interface Shelter {
+  shelter_id: number;
   name: string;
-  type: 'shelter' | 'food' | 'healthcare' | 'services';
-  address: string;
-  phone?: string;
-  hours: string;
-  distance: string;
-  available: boolean;
+  type?: string;
+  address?: string;
+  city?: string;
+  zipcode?: string;
+  county?: string;
+  phone_number?: string;
+  website?: string;
+  latitude: number;
+  longitude: number;
 }
 
-const mockResources: Resource[] = [
-  {
-    id: '1',
-    name: 'Downtown Emergency Shelter',
-    type: 'shelter',
-    address: '123 Main St, Downtown',
-    phone: '(555) 123-4567',
-    hours: '24/7',
-    distance: '0.3 mi',
-    available: true,
-  },
-  {
-    id: '2',
-    name: 'Community Food Bank',
-    type: 'food',
-    address: '456 Oak Ave',
-    phone: '(555) 234-5678',
-    hours: 'Mon-Fri 9AM-5PM',
-    distance: '0.5 mi',
-    available: true,
-  },
-  {
-    id: '3',
-    name: 'Free Health Clinic',
-    type: 'healthcare',
-    address: '789 Pine St',
-    phone: '(555) 345-6789',
-    hours: 'Tue, Thu 8AM-4PM',
-    distance: '0.7 mi',
-    available: true,
-  },
-  {
-    id: '4',
-    name: 'Social Services Center',
-    type: 'services',
-    address: '321 Elm St',
-    phone: '(555) 456-7890',
-    hours: 'Mon-Fri 8AM-6PM',
-    distance: '1.2 mi',
-    available: true,
-  },
-];
+export default function ResourceMap() {
+  const [shelters, setShelters] = useState<Shelter[]>([]);
 
-const getResourceIcon = (type: Resource['type']) => {
-  switch (type) {
-    case 'shelter':
-      return Home;
-    case 'food':
-      return Utensils;
-    case 'healthcare':
-      return Heart;
-    case 'services':
-      return Phone;
-    default:
-      return MapPin;
-  }
-};
+  const BACKEND_URL =
+    import.meta.env.VITE_BACKEND_URL || "http://localhost:5002";
 
-const getResourceColor = (type: Resource['type']) => {
-  switch (type) {
-    case 'shelter':
-      return 'urgent';
-    case 'food':
-      return 'support';
-    case 'healthcare':
-      return 'success';
-    case 'services':
-      return 'default';
-    default:
-      return 'default';
-  }
-};
+  useEffect(() => {
+  fetch(`${BACKEND_URL}/api/shelters`)
+    .then((res) => res.json())
+    .then((data: Shelter[]) => {
+      const validData = data
+        .map((s) => ({
+          ...s,
+          latitude: Number(s.latitude),
+          longitude: Number(s.longitude),
+        }))
+        .filter(
+          (s) => !isNaN(s.latitude) && !isNaN(s.longitude)
+        );
 
-const ResourceCard = ({ resource }: { resource: Resource }) => {
-  const Icon = getResourceIcon(resource.type);
-  const colorScheme = getResourceColor(resource.type);
+      console.log("Number of shelters fetched:", validData.length);
+      setShelters(validData);
+    })
+    .catch((err) => console.error("Failed to fetch shelters:", err));
+  }, []);
 
   return (
-    <Card className="mb-4 hover:shadow-lg transition-shadow">
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-lg flex items-center gap-2">
-            <Icon className="h-5 w-5" />
-            {resource.name}
-          </CardTitle>
-          {resource.available ? (
-            <Badge variant="outline" className="bg-success/10 text-success border-success/20">
-              Available
-            </Badge>
-          ) : (
-            <Badge variant="outline" className="bg-muted">
-              Full
-            </Badge>
-          )}
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <MapPin className="h-4 w-4" />
-          <span>{resource.address}</span>
-          <Badge variant="outline" className="ml-auto">{resource.distance}</Badge>
-        </div>
-        
-        {resource.phone && (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Phone className="h-4 w-4" />
-            <span>{resource.phone}</span>
-          </div>
-        )}
-        
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Clock className="h-4 w-4" />
-          <span>{resource.hours}</span>
-        </div>
-        
-        <div className="flex gap-2 pt-2">
-          <Button size="sm" className="flex-1">
-            Get Directions
-          </Button>
-          {resource.phone && (
-            <Button size="sm" variant="outline">
-              Call
-            </Button>
-          )}
-        </div>
-      </CardContent>
-    </Card>
-  );
-};
+    <MapContainer
+      center={center}
+      zoom={10}
+      scrollWheelZoom={true}
+      style={{ height: "500px", width: "100%" }}
+    >
+      <TileLayer
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+      />
 
-const ResourceMap = () => {
-  return (
-    <div className="h-full flex flex-col">
-      {/* Map Placeholder */}
-      <div className="h-64 bg-muted rounded-lg mb-4 flex items-center justify-center relative overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-br from-primary/10 to-accent/10" />
-        <div className="text-center z-10">
-          <MapPin className="h-12 w-12 text-primary mx-auto mb-2" />
-          <p className="text-muted-foreground text-sm">
-            Interactive map will show here
-          </p>
-          <p className="text-xs text-muted-foreground mt-1">
-            Displaying resources within 2 miles
-          </p>
-        </div>
-      </div>
-      
-      {/* Resource List */}
-      <div className="flex-1 overflow-y-auto">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-semibold">Nearby Resources</h3>
-          <Badge variant="outline">{mockResources.length} locations</Badge>
-        </div>
-        
-        {mockResources.map((resource) => (
-          <ResourceCard key={resource.id} resource={resource} />
-        ))}
-      </div>
-    </div>
+      {shelters.map((shelter) => (
+        <Marker
+          key={shelter.shelter_id}
+          position={[shelter.latitude, shelter.longitude] as LatLngExpression}
+        >
+          <Popup>
+            <strong>{shelter.name}</strong>
+            <br />
+            Type: {shelter.type || "N/A"}
+            <br />
+            Address: {shelter.address || "N/A"}
+            <br />
+            Phone: {shelter.phone_number || "N/A"}
+            <br />
+            Website:{" "}
+            {shelter.website ? (
+              <a href={shelter.website} target="_blank" rel="noreferrer">
+                Link
+              </a>
+            ) : (
+              "N/A"
+            )}
+          </Popup>
+        </Marker>
+      ))}
+    </MapContainer>
   );
-};
-
-export default ResourceMap;
+}
